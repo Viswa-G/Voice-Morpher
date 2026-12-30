@@ -1,28 +1,25 @@
 import os
 import tempfile
 import gradio as gr
-import torchaudio
+import soundfile as sf
+import numpy as np
+import torch
 from chatterbox_vc import VoiceConverter
 
 TITLE = "VoiceMorph · Voice Conversion"
-
-def load_model():
-    return VoiceConverter.from_pretrained(device="cuda")
-
-vc = load_model()
+DEVICE = "cuda:0" if torch.cuda.is_available() else "cpu"
+converter = VoiceConverter(device=DEVICE)
 
 def convert_voice(source_audio, target_voice):
-    if source_audio is None:
+    if not source_audio:
         raise gr.Error("Record or upload a source audio clip.")
-    if target_voice is None:
+    if not target_voice:
         raise gr.Error("Add a target voice reference recording.")
     try:
-        output = vc.generate(
-            audio=source_audio,
-            target_voice_path=target_voice,
-        )
         output_path = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
-        torchaudio.save(output_path, output.cpu(), 24000)
+        waveform = converter.convert(source_audio, target_voice, output_path)
+        if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+            sf.write(output_path, np.asarray(waveform, dtype=np.float32), converter.sample_rate)
         return output_path
     except Exception as exc:
         raise gr.Error(f"Conversion failed: {exc}")
@@ -37,7 +34,7 @@ with gr.Blocks(title=TITLE, theme=gr.themes.Soft()) as demo:
         with gr.Column():
             result = gr.Audio(label="Converted audio", type="filepath")
     run.click(convert_voice, inputs=[source, target], outputs=result)
-    gr.Markdown("**Note:** This is clip-based conversion, not live/zero-latency voice changing. Keep the Colab session running while using this page.")
+    gr.Markdown(f"**Runtime:** {DEVICE}. This is clip-based conversion, not live/zero-latency voice changing. Keep the Colab session running while using this page.")
 
 if __name__ == "__main__":
     demo.launch(server_name="0.0.0.0", share=True)
