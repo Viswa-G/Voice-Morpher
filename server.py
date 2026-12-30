@@ -32,7 +32,7 @@ app.add_middleware(
         "http://localhost:3000",
         "http://127.0.0.1:5500",
     ],
-    allow_origin_regex=r"https://.*\\.vercel\\.app",
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
     expose_headers=["Content-Disposition"],
