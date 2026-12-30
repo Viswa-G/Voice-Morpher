@@ -27,7 +27,7 @@
 <div class="actions"><button id="speak">▶ Generate speech</button><button id="stop" class="secondary" disabled>■ Stop</button></div>
 <div class="result" id="result"><div class="row"><b>Your generated speech</b><button id="download" class="secondary">↓ Download MP3</button></div><audio id="audio" controls></audio></div>
 <div class="notice">Voice note: Kokoro's standard English model has native US and UK voices. Indian and Australian options currently use clearly labelled nearest-voice fallbacks, not native regional accents. Delivery controls adjust pacing, not true emotion synthesis. These are feminine-sounding voices, not genuine child voices. Your text is sent to your selected backend for generation.</div>
-<div class="backend"><input id="api" type="url" placeholder="Railway backend URL (e.g. https://your-service.up.railway.app)"><button id="saveApi" class="secondary">Save backend</button></div>
+<div class="backend"><input id="api" type="url" placeholder="Render backend URL (e.g. https://voicemorph-api.onrender.com)"><button id="saveApi" class="secondary">Save backend</button></div>
 </main><footer class="footer">VoiceMorph · Powered by Kokoro-82M · Open weights, Apache 2.0</footer></div>
 <script>
 const $=id=>document.getElementById(id);let accent="american",audioUrl=null,controller=null;
@@ -37,7 +37,7 @@ function base(){return $("api").value.trim().replace(/\/+$/,"")}
 $("text").addEventListener("input",()=>$("count").textContent=$("text").value.length+" / 1,200");
 $("speed").addEventListener("input",()=>$("speedValue").textContent=Number($("speed").value).toFixed(2)+"×");
 document.querySelectorAll(".voice").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".voice").forEach(x=>x.classList.remove("active"));b.classList.add("active");accent=b.dataset.accent;}));
-$("saveApi").onclick=async()=>{const url=base();if(!url){alert("Paste your Railway backend URL.");return}try{const u=new URL(url);if(u.protocol!=="https:"&&u.hostname!=="localhost")throw 0;const r=await fetch(url+"/health");if(!r.ok)throw 0;localStorage.setItem("voicemorph_api",url);status("Connected · Kokoro ready");}catch{status("Could not reach backend");alert("Backend check failed. Make sure the Railway service is deployed and its public URL is correct.");}};
+$("saveApi").onclick=async()=>{const url=base();if(!url){alert("Your Render backend URL is already filled in.");return}try{const u=new URL(url);if(u.protocol!=="https:"&&u.hostname!=="localhost")throw 0;const r=await fetch(url+"/health");if(!r.ok)throw 0;localStorage.setItem("voicemorph_api",url);status("Connected · Kokoro ready");}catch{status("Could not reach backend");alert("Backend check failed. Make sure your Render service is live and its public URL is correct.");}};
 $("speak").onclick=async()=>{const text=$("text").value.trim(),url=base();if(!text){alert("Enter some text first.");return}if(!url){alert("Add your Railway backend URL first.");return}
 if(controller)controller.abort();controller=new AbortController();$("speak").disabled=true;$("stop").disabled=false;status("Generating speech…");
 try{const r=await fetch(url+"/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,accent,speed:Number($("speed").value),delivery:$("delivery").value}),signal:controller.signal});if(!r.ok){let msg="Speech generation failed.";try{msg=(await r.json()).detail||msg}catch{}throw new Error(msg)}
