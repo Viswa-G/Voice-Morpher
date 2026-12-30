@@ -22,15 +22,11 @@ MAX_CHARS = int(os.getenv("MAX_CHARS", "1200"))
 RATE_LIMIT = int(os.getenv("RATE_LIMIT_PER_MINUTE", "8"))
 
 app = FastAPI(title="VoiceMorph Kokoro API", version="1.0.0")
-origins = [x.strip() for x in os.getenv(
-    "CORS_ORIGINS",
-    "https://viswa-g.github.io,http://localhost:3000,http://127.0.0.1:5500"
-).split(",") if x.strip()]
+# This is a public demo API. Allow browser requests from any frontend origin;
+# access is rate-limited below and no credentials/cookies are used.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
-    # Permit the deployed Vercel frontend and its future preview URLs.
-    allow_origin_regex=r"https://([a-z0-9-]+\.)*vercel\.app",
+    allow_origins=["*"],
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
 )
