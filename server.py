@@ -29,6 +29,8 @@ origins = [x.strip() for x in os.getenv(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
+    # Permit the deployed Vercel frontend and its future preview URLs.
+    allow_origin_regex=r"https://([a-z0-9-]+\\.)*vercel\\.app",
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
 )
