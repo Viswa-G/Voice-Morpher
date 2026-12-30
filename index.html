@@ -32,20 +32,20 @@
 <script>
 const $=id=>document.getElementById(id);let accent="american",audioUrl=null,controller=null;
 const DEFAULT_API="https://voicemorph-api.onrender.com";
-const saved=localStorage.getItem("voicemorph_api");$("api").value=saved||DEFAULT_API;
+const saved=localStorage.getItem("voicemorph_api");const initialApi=saved&&saved.includes("voicemorph-api.onrender.com")?saved:DEFAULT_API;$("api").value=initialApi;localStorage.setItem("voicemorph_api",initialApi);
 function status(s){$("status").textContent=s}
 function base(){return $("api").value.trim().replace(/\/+$/,"")}
 $("text").addEventListener("input",()=>$("count").textContent=$("text").value.length+" / 1,200");
 $("speed").addEventListener("input",()=>$("speedValue").textContent=Number($("speed").value).toFixed(2)+"×");
 document.querySelectorAll(".voice").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".voice").forEach(x=>x.classList.remove("active"));b.classList.add("active");accent=b.dataset.accent;}));
 $("saveApi").onclick=async()=>{const url=base();if(!url){$("api").value=DEFAULT_API;localStorage.setItem("voicemorph_api",DEFAULT_API);status("Default Render backend selected");return}try{const u=new URL(url);if(u.protocol!=="https:"&&u.hostname!=="localhost")throw 0;const r=await fetch(url+"/health");if(!r.ok)throw 0;localStorage.setItem("voicemorph_api",url);status("Connected · Kokoro ready");}catch{status("Could not reach backend");alert("Backend check failed. Make sure your Render service is live and its public URL is correct.");}};
-$("speak").onclick=async()=>{const text=$("text").value.trim(),url=base();if(!text){alert("Enter some text first.");return}if(!url){$("api").value=DEFAULT_API;localStorage.setItem("voicemorph_api",DEFAULT_API)}
+$("speak").onclick=async()=>{const text=$("text").value.trim();let url=base();if(!text){alert("Enter some text first.");return}if(!url||url.includes("railway")){url=DEFAULT_API;$("api").value=url;localStorage.setItem("voicemorph_api",url)}
 if(controller)controller.abort();controller=new AbortController();$("speak").disabled=true;$("stop").disabled=false;status("Generating speech…");
 try{const r=await fetch(url+"/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,accent,speed:Number($("speed").value),delivery:$("delivery").value}),signal:controller.signal});if(!r.ok){let msg="Speech generation failed.";try{msg=(await r.json()).detail||msg}catch{}throw new Error(msg)}
 const blob=await r.blob();if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(blob);$("audio").src=audioUrl;$("result").style.display="block";$("audio").play();status("Speech ready");}
 catch(e){if(e.name!=="AbortError"){status("Generation failed");alert(e.message)}}finally{$("speak").disabled=false;$("stop").disabled=true;controller=null}};
 $("stop").onclick=()=>{if(controller)controller.abort();$("audio").pause();status("Stopped");$("speak").disabled=false;$("stop").disabled=true};
 $("download").onclick=()=>{if(!audioUrl)return;const a=document.createElement("a");a.href=audioUrl;a.download="voicemorph.mp3";a.click()};
-fetch(base()+"/health").then(r=>{if(r.ok)status("Connected · Kokoro ready");else status("Backend waking up…")}).catch(()=>status("Backend waking up…"))
+fetch(DEFAULT_API+"/health").then(r=>{if(r.ok)status("Connected · Kokoro ready");else status("Backend waking up…")}).catch(()=>status("Backend waking up…"))
 $("count").textContent=$("text").value.length+" / 1,200";
 </script></body></html>
