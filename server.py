@@ -42,6 +42,7 @@ app.add_middleware(
 engine = None
 engine_lock = threading.Lock()
 request_log = defaultdict(deque)
+preview_cache = {}
 
 # English voices bundled with the installed Kokoro voice pack.
 # The current kokoro-v1.0.int8.onnx checkpoint supports English (US/UK).
@@ -123,6 +124,45 @@ def health():
 @app.get("/api/voices")
 def voices():
     return {"voices": VOICE_CATALOG, "count": len(VOICE_CATALOG)}
+
+@app.get("/api/preview/{voice_id}")
+def voice_preview(voice_id: str):
+    voice = voice_id.strip().lower()
+    voice_info = VOICE_BY_ID.get(voice)
+    if not voice_info:
+        raise HTTPException(status_code=404, detail="Unsupported Kokoro voice.")
+    # Generate each fixed sample only once per running backend instance.
+    with engine_lock:
+        audio = preview_cache.get(voice)
+        if audio is None:
+            try:
+                tts = get_engine()
+                samples, sample_rate = tts.create(
+                    "Hello, welcome to VoiceMorph!",
+                    voice=voice,
+                    speed=1.0,
+                    lang=voice_info["lang"],
+                )
+                samples = np.asarray(samples, dtype=np.float32)
+                with tempfile.TemporaryDirectory() as tmp:
+                    wav_path = Path(tmp) / "preview.wav"
+                    mp3_path = Path(tmp) / "preview.mp3"
+                    sf.write(str(wav_path), samples, sample_rate, subtype="PCM_16")
+                    subprocess.run(
+                        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(wav_path),
+                         "-codec:a", "libmp3lame", "-q:a", "3", str(mp3_path)],
+                        check=True, timeout=30, capture_output=True
+                    )
+                    audio = mp3_path.read_bytes()
+                preview_cache[voice] = audio
+            except Exception as exc:
+                raise HTTPException(status_code=500, detail=f"Preview generation failed: {str(exc)[:200]}") from exc
+    return Response(
+        content=audio,
+        media_type="audio/mpeg",
+        headers={"Cache-Control": "public, max-age=86400"}
+    )
+
 
 @app.post("/api/tts")
 def text_to_speech(payload: SpeechRequest, request: Request):
