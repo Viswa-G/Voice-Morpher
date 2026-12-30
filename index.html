@@ -22,14 +22,14 @@
 <div class="actions"><button id="speak">▶ Generate speech</button><button id="stop" class="secondary" disabled>■ Stop</button></div>
 <div class="progress" id="progress" role="status" aria-live="polite"><div class="progress-top"><span class="spinner"></span><span id="progressTitle">Preparing your voice…</span><span id="elapsed" class="muted" style="margin-left:auto;font-variant-numeric:tabular-nums">0:00</span></div><div class="progress-track"><div class="progress-fill"></div></div><div class="progress-note" id="progressNote">Kokoro is generating your audio. Longer text can take a little more time.</div></div><section class="field" id="trackSection" style="display:none"><div class="row"><h2>Generated tracks</h2><span class="status" id="trackCount">1 track</span></div><div class="tracks" id="tracks"></div></section>
 <div class="notice">Voice note: This version exposes all 28 English voices supported by the installed Kokoro English checkpoint: 20 American and 8 British, with feminine and masculine options. Kokoro also has voices for other languages, but those require a compatible multilingual checkpoint that this backend does not currently run. Delivery controls adjust pacing, not true emotion synthesis. Your text is sent to your selected backend for generation.</div>
-<div class="backend"><input id="api" type="url" placeholder="Render backend URL (e.g. https://voicemorph-api.onrender.com)"><button id="saveApi" class="secondary">Save backend</button></div>
+
 </main><footer class="footer">VoiceMorph · Powered by Kokoro-82M · Open weights, Apache 2.0</footer></div>
 <script>
 const $=id=>document.getElementById(id);let voiceId="af_heart",selectedVoiceName="Heart",controller=null,tracks=[],generationTimer=null,generationStarted=0;
 const DEFAULT_API="https://voicemorph-api.onrender.com";
-const saved=localStorage.getItem("voicemorph_api");const initialApi=saved&&saved.includes("voicemorph-api.onrender.com")?saved:DEFAULT_API;$("api").value=initialApi;localStorage.setItem("voicemorph_api",initialApi);
+
 function status(s){$("status").textContent=s}
-function base(){return $("api").value.trim().replace(/\\/+$/,"")}
+function base(){return DEFAULT_API}
 function showProgress(on){$("progress").style.display=on?"block":"none";if(!on){clearInterval(generationTimer);generationTimer=null}}
 function elapsed(){const sec=Math.floor((Date.now()-generationStarted)/1000);$("elapsed").textContent=Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")}
 function addTrack(blob){const url=URL.createObjectURL(blob);const n=tracks.length+1;const title="Speech track "+n;const card=document.createElement("article");card.className="track";const head=document.createElement("div");head.className="track-head";const info=document.createElement("div");const name=document.createElement("div");name.className="track-title";name.textContent=title;const meta=document.createElement("div");meta.className="track-meta";meta.textContent=selectedVoiceName+" · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});info.append(name,meta);head.append(info);const audio=document.createElement("audio");audio.controls=true;audio.preload="metadata";audio.src=url;audio.setAttribute("aria-label",title+" audio player");const actions=document.createElement("div");actions.className="track-actions";const download=document.createElement("button");download.className="secondary";download.textContent="↓ Download MP3";download.onclick=()=>{const a=document.createElement("a");a.href=url;a.download="voicemorph-track-"+n+".mp3";a.click()};actions.append(download);card.append(head,audio,actions);$("tracks").prepend(card);tracks.push({url,card,audio});$("trackSection").style.display="block";$("trackCount").textContent=tracks.length+" track"+(tracks.length===1?"":"s");audio.scrollIntoView({behavior:"smooth",block:"nearest"});}
@@ -39,14 +39,30 @@ let voiceCatalog=[];
 function renderVoices(){const q=$("voiceSearch").value.trim().toLowerCase(),accent=$("accentFilter").value,gender=$("genderFilter").value;const list=voiceCatalog.filter(v=>(!q||(v.name+" "+v.id+" "+v.accent+" "+v.gender).toLowerCase().includes(q))&&(accent==="all"||v.accent===accent)&&(gender==="all"||v.gender===gender));$("voices").innerHTML="";list.forEach(v=>{const btn=document.createElement("button");btn.type="button";btn.className="voice"+(v.id===voiceId?" active":"");btn.dataset.voice=v.id;const name=document.createElement("b");name.textContent=(v.gender==="Female"?"♀ ":"♂ ")+v.name;const accent=document.createElement("span");accent.textContent=v.accent+" English";const id=document.createElement("small");id.textContent=v.id;btn.append(name,accent,id);btn.onclick=()=>{voiceId=v.id;selectedVoiceName=v.name;document.querySelectorAll(".voice").forEach(x=>x.classList.toggle("active",x.dataset.voice===voiceId));};$("voices").append(btn)});$("voiceCount").textContent=list.length+" of "+voiceCatalog.length+" voices shown · English model";if(!list.length)$("voices").innerHTML='<div class="muted">No matching voices.</div>'}
 async function loadVoices(){try{const r=await fetch(DEFAULT_API+"/api/voices");if(!r.ok)throw new Error("Could not load voice list");const data=await r.json();voiceCatalog=data.voices||[];if(!voiceCatalog.some(v=>v.id===voiceId)&&voiceCatalog.length){voiceId=voiceCatalog[0].id;selectedVoiceName=voiceCatalog[0].name}renderVoices()}catch(e){$("voiceCount").textContent="Could not load Kokoro voices. Refresh after the backend is live.";}}
 $("voiceSearch").addEventListener("input",renderVoices);$("accentFilter").addEventListener("change",renderVoices);$("genderFilter").addEventListener("change",renderVoices);
-$("saveApi").onclick=async()=>{const url=base();if(!url){$("api").value=DEFAULT_API;localStorage.setItem("voicemorph_api",DEFAULT_API);status("Default Render backend selected");return}try{const u=new URL(url);if(u.protocol!=="https:"&&u.hostname!=="localhost")throw 0;const r=await fetch(url+"/health");if(!r.ok)throw 0;localStorage.setItem("voicemorph_api",url);status("Connected · Kokoro ready");}catch{status("Could not reach backend");alert("Backend check failed. Make sure your Render service is live and its public URL is correct.");}};
-$("speak").onclick=async()=>{const text=$("text").value.trim();let url=base();if(!text){alert("Enter some text first.");return}if(!url||url.includes("railway")){url=DEFAULT_API;$("api").value=url;localStorage.setItem("voicemorph_api",url)}
+$("speak").onclick=async()=>{const text=$("text").value.trim();let url=DEFAULT_API;if(!text){alert("Enter some text first.");return}
 if(controller)controller.abort();controller=new AbortController();$("speak").disabled=true;$("stop").disabled=false;status("Generating speech…");$("progressTitle").textContent="Preparing your voice…";$("progressNote").textContent="Kokoro is generating your audio. Longer text can take a little more time.";showProgress(true);generationStarted=Date.now();elapsed();generationTimer=setInterval(elapsed,1000);
 try{const r=await fetch(url+"/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,voice_id:voiceId,speed:Number($("speed").value),delivery:$("delivery").value}),signal:controller.signal});if(!r.ok){let msg="Speech generation failed.";try{msg=(await r.json()).detail||msg}catch{}throw new Error(msg)}
 $("progressTitle").textContent="Finishing your audio…";$("progressNote").textContent="The audio is being packaged. Your track will appear below when it's ready.";const blob=await r.blob();if(!blob.size)throw new Error("The server returned an empty audio file.");addTrack(blob);status("Speech ready · "+tracks.length+" track"+(tracks.length===1?"":"s"));showProgress(false);}
 catch(e){if(e.name!=="AbortError"){status("Generation failed");alert(e.message)}else{status("Generation cancelled")}}
 finally{showProgress(false);$("speak").disabled=false;$("stop").disabled=true;controller=null}};
 $("stop").onclick=()=>{if(controller)controller.abort();status("Stopping generation…");$("speak").disabled=false;$("stop").disabled=true};
-fetch(DEFAULT_API+"/health").then(r=>{if(r.ok)status("Connected · Kokoro ready");else status("Backend waking up…")}).catch(()=>status("Backend waking up…"));loadVoices()
+async function connectBackend(){
+  status("Connecting to Kokoro…");
+  for(let attempt=0;attempt<4;attempt++){
+    try{
+      const r=await fetch(DEFAULT_API+"/health",{cache:"no-store"});
+      if(!r.ok)throw new Error("Backend unavailable");
+      const health=await r.json();
+      if(!health.ok)throw new Error("Kokoro not ready");
+      status("Connected · Kokoro ready");
+      await loadVoices();
+      return;
+    }catch(e){
+      status(attempt<3?"Waking backend…":"Backend unavailable · Refresh to retry");
+      await new Promise(resolve=>setTimeout(resolve,2500));
+    }
+  }
+}
+connectBackend()
 $("count").textContent=$("text").value.length+" / 1,200";
 </script></body></html>
