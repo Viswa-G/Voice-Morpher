@@ -1,4 +1,5 @@
-gradio>=5.0,<6.0
-numpy>=1.24.0
-soundfile>=0.12.0
-git+https://github.com/LAION-AI/chatterbox-voice-conversion.git
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+kokoro-onnx>=0.4.9,<1
+numpy>=1.26,<3
+soundfile>=0.12,<1
