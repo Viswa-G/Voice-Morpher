@@ -43,18 +43,43 @@ engine = None
 engine_lock = threading.Lock()
 request_log = defaultdict(deque)
 
-VOICE_MAP = {
-    "american": ("af_heart", "en-us"),
-    "british": ("bf_emma", "en-gb"),
-    # Kokoro's standard English checkpoint does not include native Indian-English
-    # or Australian-English voices. These are transparent nearest-voice fallbacks.
-    "indian": ("af_heart", "en-us"),
-    "australian": ("bf_emma", "en-gb"),
-}
+# English voices bundled with the installed Kokoro voice pack.
+# The current kokoro-v1.0.int8.onnx checkpoint supports English (US/UK).
+VOICE_CATALOG = [
+    {"id":"af_heart","name":"Heart","accent":"American","gender":"Female","lang":"en-us"},
+    {"id":"af_alloy","name":"Alloy","accent":"American","gender":"Female","lang":"en-us"},
+    {"id":"af_aoede","name":"Aoede","accent":"American","gender":"Female","lang":"en-us"},
+    {"id":"af_bella","name":"Bella","accent":"American","gender":"Female","lang":"en-us"},
+    {"id":"af_jessica","name":"Jessica","accent":"American","gender":"Female","lang":"en-us"},
+    {"id":"af_kore","name":"Kore","accent":"American","gender":"Female","lang":"en-us"},
+    {"id":"af_nicole","name":"Nicole","accent":"American","gender":"Female","lang":"en-us"},
+    {"id":"af_nova","name":"Nova","accent":"American","gender":"Female","lang":"en-us"},
+    {"id":"af_river","name":"River","accent":"American","gender":"Female","lang":"en-us"},
+    {"id":"af_sarah","name":"Sarah","accent":"American","gender":"Female","lang":"en-us"},
+    {"id":"af_sky","name":"Sky","accent":"American","gender":"Female","lang":"en-us"},
+    {"id":"am_adam","name":"Adam","accent":"American","gender":"Male","lang":"en-us"},
+    {"id":"am_echo","name":"Echo","accent":"American","gender":"Male","lang":"en-us"},
+    {"id":"am_eric","name":"Eric","accent":"American","gender":"Male","lang":"en-us"},
+    {"id":"am_fenrir","name":"Fenrir","accent":"American","gender":"Male","lang":"en-us"},
+    {"id":"am_liam","name":"Liam","accent":"American","gender":"Male","lang":"en-us"},
+    {"id":"am_michael","name":"Michael","accent":"American","gender":"Male","lang":"en-us"},
+    {"id":"am_onyx","name":"Onyx","accent":"American","gender":"Male","lang":"en-us"},
+    {"id":"am_puck","name":"Puck","accent":"American","gender":"Male","lang":"en-us"},
+    {"id":"am_santa","name":"Santa","accent":"American","gender":"Male","lang":"en-us"},
+    {"id":"bf_alice","name":"Alice","accent":"British","gender":"Female","lang":"en-gb"},
+    {"id":"bf_emma","name":"Emma","accent":"British","gender":"Female","lang":"en-gb"},
+    {"id":"bf_isabella","name":"Isabella","accent":"British","gender":"Female","lang":"en-gb"},
+    {"id":"bf_lily","name":"Lily","accent":"British","gender":"Female","lang":"en-gb"},
+    {"id":"bm_daniel","name":"Daniel","accent":"British","gender":"Male","lang":"en-gb"},
+    {"id":"bm_fable","name":"Fable","accent":"British","gender":"Male","lang":"en-gb"},
+    {"id":"bm_george","name":"George","accent":"British","gender":"Male","lang":"en-gb"},
+    {"id":"bm_lewis","name":"Lewis","accent":"British","gender":"Male","lang":"en-gb"},
+]
+VOICE_BY_ID = {voice["id"]: voice for voice in VOICE_CATALOG}
 
 class SpeechRequest(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_CHARS)
-    accent: str = Field(default="american")
+    voice_id: str = Field(default="af_heart")
     speed: float = Field(default=1.0, ge=0.8, le=1.2)
     delivery: str = Field(default="auto")
 
@@ -97,14 +122,7 @@ def health():
 
 @app.get("/api/voices")
 def voices():
-    return {
-        "voices": [
-            {"id": "american", "name": "American", "voice": "af_heart", "native": True},
-            {"id": "british", "name": "British", "voice": "bf_emma", "native": True},
-            {"id": "indian", "name": "Indian English", "voice": "af_heart", "native": False, "note": "Closest available fallback: American English"},
-            {"id": "australian", "name": "Australian", "voice": "bf_emma", "native": False, "note": "Closest available fallback: British English"},
-        ]
-    }
+    return {"voices": VOICE_CATALOG, "count": len(VOICE_CATALOG)}
 
 @app.post("/api/tts")
 def text_to_speech(payload: SpeechRequest, request: Request):
@@ -112,10 +130,11 @@ def text_to_speech(payload: SpeechRequest, request: Request):
     text = payload.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Enter some text first.")
-    accent = payload.accent.lower()
-    if accent not in VOICE_MAP:
-        raise HTTPException(status_code=400, detail="Unsupported accent option.")
-    voice, lang = VOICE_MAP[accent]
+    voice = payload.voice_id.strip().lower()
+    voice_info = VOICE_BY_ID.get(voice)
+    if not voice_info:
+        raise HTTPException(status_code=400, detail="Unsupported Kokoro voice.")
+    lang = voice_info["lang"]
     speed = apply_delivery_speed(payload.speed, payload.delivery, text)
     try:
         with engine_lock:
