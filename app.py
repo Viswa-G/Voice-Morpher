@@ -2,12 +2,12 @@ import os
 import tempfile
 import gradio as gr
 import torchaudio
-from chatterbox.vc import ChatterboxVC
+from chatterbox_vc import VoiceConverter
 
 TITLE = "VoiceMorph · Voice Conversion"
 
 def load_model():
-    return ChatterboxVC.from_pretrained(device="cuda")
+    return VoiceConverter.from_pretrained(device="cuda")
 
 vc = load_model()
 
